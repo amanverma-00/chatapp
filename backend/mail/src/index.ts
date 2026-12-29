@@ -1,13 +1,9 @@
-import express from "express";
 import dotenv from "dotenv";
 import { startSendOtpConsumer } from "./consumer.js";
 
 dotenv.config();
 
-startSendOtpConsumer();
-
-const app = express();
-
-app.listen(process.env.PORT, () => {
-  console.log(`Server is running on port ${process.env.PORT}`);
+startSendOtpConsumer().catch((error) => {
+  console.error("Failed to start RabbitMQ consumer", error);
+  process.exit(1);
 });

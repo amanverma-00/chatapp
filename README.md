@@ -108,12 +108,9 @@ JWT_SECRET=your_jwt_secret_key
 
 ### 2. Mail Service (`backend/mail/.env`)
 ```ini
-PORT=5001
-Rabbitmq_Host=your_rabbitmq_host
-Rabbitmq_Username=your_rabbitmq_username
-Rabbitmq_Password=your_rabbitmq_password
-USER=your_gmail_address
-PASSWORD=your_gmail_app_password
+RABBITMQ_URL=your_rabbitmq_connection_url
+SMTP_USER=your_gmail_address
+SMTP_PASSWORD=your_gmail_app_password
 ```
 
 ### 3. Chat Service (`backend/chat/.env`)
@@ -232,3 +229,28 @@ Open [http://localhost:3000](http://localhost:3000) in your browser to view the 
 ## 📄 License
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Deployment
+
+The deployment uses one Vercel project for `frontend/` and a Render Blueprint for the user API, chat API (including Socket.IO), and mail background worker.
+
+### Vercel
+
+1. Import this repository, set the project Root Directory to `frontend`, and select Node.js `22.x` in Vercel project settings.
+2. Keep the detected Next.js build settings (`npm run build` and `npm start`).
+3. Set these Production environment variables to the public HTTPS URLs Render assigns to the two web services:
+   - `NEXT_PUBLIC_USER_SERVICE_URL=https://<user-service>.onrender.com`
+   - `NEXT_PUBLIC_CHAT_SERVICE_URL=https://<chat-service>.onrender.com`
+4. Deploy again after changing either variable because Next.js embeds public environment values during the build.
+
+### Render
+
+1. Create a Blueprint from this repository and select the root `render.yaml` file. It creates `loopchat-user`, `loopchat-chat`, and the `loopchat-mail` worker.
+2. Add the prompted secret values to the services. Use the same `JWT_SECRET` for user and chat; use the same `RABBITMQ_URL` for user and mail.
+3. Set `MONGO_URI` for user and chat to MongoDB Atlas connection strings, and set `REDIS_URL` for user to a TLS Redis URL when required by the provider.
+4. Set the chat service's Cloudinary values and the mail worker's Gmail app password.
+5. Once the user web service is live, make sure its URL matches `USER_SERVICE` in the Blueprint. Set the two Vercel URLs above from the deployed Render services.
+
+`RABBITMQ_URL` must use the full broker URL (`amqp://` or `amqps://`). The mail worker now uses the same URL format as the user service. Render health checks call `/health` on the user and chat services; the mail process is a background worker and does not expose HTTP.
+
+The Blueprint does not create MongoDB, Redis, RabbitMQ, Cloudinary, SMTP credentials, or the Vercel project. Those provider resources and credentials must exist before the application can complete login and send messages.

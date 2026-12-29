@@ -1,56 +1,42 @@
 import amqp from "amqplib";
 import nodemailer from "nodemailer";
-import dotenv from "dotenv";
-dotenv.config();
 
 export const startSendOtpConsumer = async () => {
-  try {
-    const connection = await amqp.connect({
-      protocol: "amqp",
-      hostname: process.env.Rabbitmq_Host,
-      port: 5672,
-      username: process.env.Rabbitmq_Username,
-      password: process.env.Rabbitmq_Password,
-    });
-
-    const channel = await connection.createChannel();
-
-    const queueName = "send-otp";
-
-    await channel.assertQueue(queueName, { durable: true });
-
-    console.log("✅ Mail Service consumer started, listening for otp emails");
-
-    channel.consume(queueName, async (msg) => {
-      if (msg) {
-        try {
-          const { to, subject, body } = JSON.parse(msg.content.toString());
-
-          const transporter = nodemailer.createTransport({
-            host: "smtp.gmail.com",
-            port: 465,
-            secure: true, //for aws
-            auth: {
-              user: process.env.USER,
-              pass: process.env.PASSWORD,
-            },
-          });
-
-          await transporter.sendMail({
-            from: "Chat app",
-            to,
-            subject,
-            text: body,
-          });
-
-          console.log(`OTP mail sent to ${to}`);
-          channel.ack(msg);
-        } catch (error) {
-          console.log("Failed to send otp", error);
-        }
-      }
-    });
-  } catch (error) {
-    console.log("Failed to start rabbitmq consumer", error);
+  const rabbitmqUrl = process.env.RABBITMQ_URL;
+  if (!rabbitmqUrl) {
+    throw new Error("RABBITMQ_URL is not defined in environment variables");
   }
+
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPassword = process.env.SMTP_PASSWORD;
+  if (!smtpUser || !smtpPassword) {
+    throw new Error("SMTP_USER and SMTP_PASSWORD must be defined");
+  }
+
+  const connection = await amqp.connect(rabbitmqUrl);
+  const channel = await connection.createChannel();
+  const queueName = "send-otp";
+
+  await channel.assertQueue(queueName, { durable: true });
+  console.log("Mail service consumer started, listening for OTP emails");
+
+  await channel.consume(queueName, async (msg) => {
+    if (!msg) return;
+
+    try {
+      const { to, subject, body } = JSON.parse(msg.content.toString());
+      const transporter = nodemailer.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user: smtpUser, pass: smtpPassword },
+      });
+
+      await transporter.sendMail({ from: smtpUser, to, subject, text: body });
+      console.log(`OTP mail sent to ${to}`);
+      channel.ack(msg);
+    } catch (error) {
+      console.error("Failed to send OTP email", error);
+    }
+  });
 };

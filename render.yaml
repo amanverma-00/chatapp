@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: loopchat-user
+    runtime: node
+    rootDir: backend/user
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+
+  - type: web
+    name: loopchat-chat
+    runtime: node
+    rootDir: backend/chat
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: USER_SERVICE
+        value: https://loopchat-user.onrender.com
+      - key: Cloud_Name
+        sync: false
+      - key: Api_Key
+        sync: false
+      - key: Api_Secret
+        sync: false
+
+  - type: worker
+    name: loopchat-mail
+    runtime: node
+    rootDir: backend/mail
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: RABBITMQ_URL
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false

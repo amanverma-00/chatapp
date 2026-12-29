@@ -13,10 +13,14 @@ app.use(express.json());
 
 app.use(cors());
 
+app.get("/health", (_req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
 app.use("/api/v1", chatRoutes);
 
-const port = process.env.PORT;
+const port = Number(process.env.PORT || 5002);
 
-server.listen(port, () => {
+server.listen(port, "0.0.0.0", () => {
   console.log(`Server is running on port ${port}`);
 });
